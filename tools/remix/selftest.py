@@ -1075,6 +1075,7 @@ def main():
              "chop-tempo": (),   # LAZY CHOP TEMPO (+ LAZY CHOP): ColdFire, no DSP words, on the 14 stock effects
              "lock-edit": (), "zoom-keep": (), "src3-key": (),   # LOCK EDIT, ZOOM KEEP, SRC3 KEY: ColdFire, no DSP words, on the 14 stock effects
              "track-trig-mode": (), "page-loop": (), "trig-mute": (),   # TRACK TRIG MODE, PAGE LOOP and TRIG MUTE (Hteah): ColdFire, no DSP words, on the 14 stock effects
+             "step-jump": (),   # STEP JUMP: ColdFire, no DSP words, on the 14 stock effects
              # octabam-lazy-chop: octabam-verbs + LAZY CHOP, so the three stock reverbs (CONSUMED), as octabam-verbs
              "rec-cs1-skip": (),   # REC CS1 SKIP: ColdFire, no DSP words, on the 14 stock effects
              "arr-row-cap": (),   # ARR ROW CAP: ColdFire, no DSP words, on the 14 stock effects
