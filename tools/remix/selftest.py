@@ -1108,6 +1108,7 @@ def main():
                                 "SPRING REV", "DARK REV", "LO-FI", "DJ EQ", "COMB FILTER"),
              "midi-follow-events": ("SPATIALIZER", "EQUALIZER", "PHASER", "FLANGER", "CHORUS",
                                      "SPRING REV", "DARK REV", "LO-FI", "DJ EQ", "COMB FILTER"),
+             "chowtape": _rig[1:],   # FILTER alone on FX1; DJ EQ out for the STN tables
              "euclid": ("SPATIALIZER", "FLANGER", "CHORUS", "COMB FILTER"),
              "rig": _rig,
              "character-txtr": _rig,   # octabam-bus with the TXTR station

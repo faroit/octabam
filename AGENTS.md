@@ -199,6 +199,8 @@ moment it costs real work, and add its line here.
 - [Payload B's frame routine writes `x:$3f7f..$3fbf` every frame](docs/contributing/TRAPS.md#trap-stock-x-scratch) — the guard's base cells were there; read what the stock writes before putting state in X, and read the cells back on a unit.
 - [A frame hook that holds core B at its frame head can stop the core](docs/contributing/TRAPS.md#trap-frame-head) — DLCOPY's copy between core B's two handshakes with core A; long work on core B goes at the frame's end (`P:$342`); read a stalled DSP with `tools/hw/dlprobe.patch` and `dl_probe.py`.
 
+- [A bare `dsp_host -meter` crashes before measuring](docs/contributing/TRAPS.md#trap-meter-argument) — supply a filename; the per-core summary needs no option.
+
 **ColdFire / DRAM side**
 
 - [A nonzero popup pointer is not an open FX SETUP window](docs/contributing/TRAPS.md#trap-popup-redraw) — check the open flag and geometry; verify held-lock edits on the decoded LCD.

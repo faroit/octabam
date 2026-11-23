@@ -53,3 +53,6 @@
 [submodule "modules/midi-follow/upstream"]
 	path = modules/midi-follow/upstream
 	url = https://github.com/radiohagen/octatrack-modules.git
+[submodule "modules/chowtape/upstream"]
+	path = modules/chowtape/upstream
+	url = https://github.com/jatinchowdhury18/AnalogTapeModel.git

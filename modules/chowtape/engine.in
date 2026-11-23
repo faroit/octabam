@@ -1,0 +1,419 @@
+; CHOW TAPE -- GPL-3.0-only; Jatin Chowdhury's STN, fixed-point adaptation.
+; See README for upstream pin, fidelity limits and measured gates.
+; Stereo, two STN steps/sample, linear upsampling and box downsampling.
+; Memory: r7+$20..$7f only; Y allocator ring 256 words, two interleaved channels.
+; $20 table base, $21 model ptr, $22 scale/16, $23 makeup/4, $24 tone,
+; $25 mix, $26 wow phase, $27 flutter phase, $28 delay whole, $29 frac,
+; $2a ring base, $2b write offset, $2c mix target, $2d scale target,
+; $2e makeup target, $2f first-block flag.
+; Channel blocks $30/$40: H/32, derivative/60000/32, M/4, DC input,
+; DC output, lowpass, dry, current H/32, first oversample M/4.
+; Network scratch $50..$60, lookup scratch $61..$63.
+init:
+        move    #>$ffffff,m3
+        move    #>$ffffff,m4
+        move    #>$ffffff,m5
+        move    r7,r4
+        move    #>$20,n4
+        move    (r4)+n4
+        clr     a
+        do      #96,>ct_zero
+        move    a,x:(r4)+
+ct_zero:
+        nop
+        move    #>$fab1e0,a
+        move    a,x:(r7+$20)
+        move    x:>$213,r4
+        move    x:(r4),r4
+        move    r4,x:(r7+$2a)
+        clr     a
+        do      #256,>ct_ringzero
+        move    a,y:(r4)+
+ct_ringzero:
+        nop
+        rts
+
+proc:
+        move    #>$ffffff,m1
+; Other effects may have changed address-register moduli since our init.
+        move    #>$ffffff,m0
+        move    #>$ffffff,m3
+        move    #>$ffffff,m4
+        move    #>$ffffff,m5
+; Clamped integer selectors; fractional LFO bits never become an address.
+        move    x:(r6+$1),a
+        and     #>$7f0000,a
+        move    a1,x0
+        move    x0,a
+        asr     #$10,a,a
+        move    #>4,x0
+        cmp     x0,a
+        tgt     x0,a
+        move    a1,x:(r7+$64)
+        move    x:(r6+$2),a
+        and     #>$7f0000,a
+        move    a1,x0
+        move    x0,a
+        asr     #$10,a,a
+        move    #>4,x0
+        cmp     x0,a
+        tgt     x0,a
+; model index = bias*5 + sat (integer multiply via shifts).
+        move    a1,x0
+        asl     #$2,a,a
+        add     x0,a
+        move    x:(r7+$64),x0
+        add     x0,a
+        move    a1,x:(r7+$65)
+; 49 * index = 32 + 16 + 1.
+        move    a1,x0
+        asl     #$4,a,a
+        move    a1,x1
+        asl     a
+        add     x1,a
+        add     x0,a
+        move    x:(r7+$20),x0
+        add     x0,a
+        move    a1,x:(r7+$21)
+; Drive: a table for each saturation point, scale/16.
+        move    x:(r7+$64),a
+        asl     #$7,a,a
+        add     #>2250,a
+        move    x:(r7+$20),x0
+        add     x0,a
+        move    a1,r3
+        move    x:(r6+$0),a
+        and     #>$7f0000,a
+        move    a1,x0
+        move    x0,a
+        asr     #$10,a,a
+        move    a1,n3
+        move    p:(r3+n3),a
+        move    a,x:(r7+$2d)
+; Makeup (25 words) and bandwidth (128 words).
+        move    x:(r7+$20),a
+        add     #>2890,a
+        move    a1,r3
+        move    x:(r7+$65),n3
+        move    p:(r3+n3),a
+        move    a,x:(r7+$2e)
+        move    x:(r7+$20),a
+        add     #>2915,a
+        move    a1,r3
+        move    x:(r6+$4),a
+        and     #>$7f0000,a
+        move    a1,x0
+        move    x0,a
+        asr     #$10,a,a
+        move    a1,n3
+        move    p:(r3+n3),a
+        move    a,x:(r7+$24)
+        move    x:(r6+$5),a
+        and     #>$7f0000,a
+        move    a1,x0
+        move    x0,a
+        move    #>$7f0000,x1
+        cmp     x1,a
+        move    #>$7fffff,x0
+        teq     x0,a
+        move    a,x:(r7+$2c)
+; Initialise smooth coefficients at their actual targets.
+        move    x:(r7+$2f),a
+        tst     a
+        bne     ct_started
+        move    x:(r7+$2d),a
+        move    a,x:(r7+$22)
+        move    x:(r7+$2e),a
+        move    a,x:(r7+$23)
+        move    x:(r7+$2c),a
+        move    a,x:(r7+$25)
+        move    #>1,a
+        move    a,x:(r7+$2f)
+ct_started:
+; Slow capstan and faster flutter, parabolic sine approximation.
+        move    x:(r7+$26),a
+        move    #>266,x1
+        do      n7,>ct_wphase
+        add     x1,a
+ct_wphase:
+        nop
+        move    a1,x:(r7+$26)
+        bsr     ct_osc
+        move    #>$79999a,y1
+        mpy     x0,y1,a
+        move    a,x:(r7+$66)
+        move    x:(r7+$27),a
+        move    #>2283,x1
+        do      n7,>ct_fphase
+        add     x1,a
+ct_fphase:
+        nop
+        move    a1,x:(r7+$27)
+        bsr     ct_osc
+        move    #>$066666,y1
+        mpy     x0,y1,a
+        move    x:(r7+$66),x0
+        add     x0,a
+        move    a,x0
+        move    x:(r6+$3),a
+        and     #>$7f0000,a
+        move    a1,y1
+        mpy     x0,y1,a
+        asr     #$4,a,a
+        add     #>$100000,a
+        move    a1,x0
+        move    x0,b
+        asr     #$f,b,b
+        move    b1,x:(r7+$28)
+        and     #>$007fff,a
+        asl     #$8,a,a
+        move    a1,x:(r7+$29)
+        move    #>1,n0
+        do      n7,>ct_audioend
+; Per-sample coefficient glides (about 3 ms).
+        move    x:(r7+$2d),a
+        move    x:(r7+$22),b
+        sub     b,a
+        asr     #$7,a,a
+        add     b,a
+        move    a,x:(r7+$22)
+        move    x:(r7+$2e),a
+        move    x:(r7+$23),b
+        sub     b,a
+        asr     #$7,a,a
+        add     b,a
+        move    a,x:(r7+$23)
+        move    x:(r7+$2c),a
+        move    x:(r7+$25),b
+        sub     b,a
+        asr     #$7,a,a
+        add     b,a
+        move    a,x:(r7+$25)
+        move    r7,r5
+        move    #>$30,n5
+        move    (r5)+n5
+        move    x:(r0),x0
+        bsr     ct_channel
+        move    a,x:(r0)+
+        move    r7,r5
+        move    #>$40,n5
+        move    (r5)+n5
+        move    x:(r0),x0
+        bsr     ct_channel
+        move    a,x:(r0)+
+ct_audioend:
+        nop
+        rts
+
+ct_osc:
+        move    a1,x0
+        move    x0,a
+        abs     a
+        move    a,y1
+        move    #>$7fffff,a
+        sub     y1,a
+        move    a,y1
+        mpy     x0,y1,a
+        asl     #$2,a,a
+        move    a,x0
+        rts
+
+ct_channel:
+        move    x0,x:(r5+6)
+        move    x0,a
+        asr     #$5,a,a
+        move    a,x:(r5+7)
+        move    x:(r5),x0
+        add     x0,a
+        asr     a
+        bsr     ct_step
+        move    a,x:(r5+8)
+        move    x:(r5+7),a
+        bsr     ct_step
+        move    x:(r5+8),x0
+        add     x0,a
+        asr     a
+; Makeup: M/4 * gain/4, restore sixteenfold after multiply.
+        move    a,x0
+        move    x:(r7+$23),y1
+        mpy     x0,y1,a
+        asl     #$4,a,a
+        move    a,x0
+; 15 Hz DC blocker, before playback bandwidth.
+        move    x0,a
+        move    x:(r5+3),x1
+        sub     x1,a
+        move    x0,x:(r5+3)
+        move    x:(r5+4),x0
+        move    #>$7fba0c,y1
+        mac     x0,y1,a
+        move    a,x:(r5+4)
+        move    a,x0
+        move    x:(r7+$24),y1
+        move    x:(r5+5),x1
+        move    x0,x:(r7+$68)
+        move    x1,x0
+        mpy     -x0,y1,b
+        add     x0,b
+        move    x:(r7+$68),x0
+        mac     x0,y1,b
+        move    b,x:(r5+5)
+; A zero-delay bypass at TONE=127.
+        move    x:(r6+$4),a
+        and     #>$7f0000,a
+        move    a1,x1
+        move    x1,a
+        move    #>$7f0000,x1
+        cmp     x1,a
+        move    b,a
+        teq     x0,a
+; Save tape to the interleaved 128-sample/channel ring.
+        move    a,x:(r7+$67)
+        move    x:(r7+$2a),r4
+        move    x:(r7+$2b),n4
+        move    a,y:(r4+n4)
+; WOW zero bypasses the delay; ring still advances for a later edit.
+        move    x:(r6+$3),a
+        and     #>$7f0000,a
+        move    a1,x0
+        move    x0,a
+        tst     a
+        beq     ct_nowow
+        move    x:(r7+$28),a
+        asl     a
+        move    a1,x0
+        move    x:(r7+$2b),a
+        sub     x0,a
+        and     #>$0000ff,a
+        move    a1,n4
+        move    y:(r4+n4),b
+        sub     #>2,a
+        and     #>$0000ff,a
+        move    a1,n4
+        move    y:(r4+n4),x0
+        move    b,x1
+        move    x:(r7+$29),y1
+        mpy     x0,y1,a
+        move    x1,x0
+        mac     -x0,y1,a
+        add     x0,a
+        move    a,b
+        move    b,x:(r7+$67)
+ct_nowow:
+        move    x:(r7+$2b),a
+        add     #>1,a
+        and     #>$0000ff,a
+        move    a1,x:(r7+$2b)
+        move    x:(r5+6),x0
+        move    x:(r7+$25),y1
+        mpy     -x0,y1,b
+        add     x0,b
+        move    x:(r7+$67),x0
+        mac     x0,y1,b
+; Exact endpoints, regardless of smoothing history.
+        move    x:(r7+$2c),a
+        tst     a
+        move    x:(r5+6),x0
+        teq     x0,b
+        move    x:(r7+$2c),a
+        move    #>$7fffff,x0
+        cmp     x0,a
+        move    x:(r7+$67),x0
+        teq     x0,b
+        move    b,a
+        rts
+
+ct_step:
+; Input H/32; derivative held as dH/dt / 60000 / 32.
+        move    a,x:(r7+$50)
+        move    x:(r5),x0
+        sub     x0,a
+        move    a,x0
+        move    #>$5251ec,y1
+        mpy     x0,y1,a
+        asl     #$2,a,a
+        move    x:(r5+1),x0
+        move    #>$600000,y1
+        mac     -x0,y1,a
+        move    a,x:(r7+$51)
+        move    x:(r5),a
+        move    a,x:(r7+$52)
+        move    x:(r5+1),a
+        move    a,x:(r7+$53)
+        move    x:(r5+2),a
+        asr     #$3,a,a
+        move    a,x:(r7+$54)
+        move    x:(r7+$50),a
+        move    a,x:(r5)
+        move    x:(r7+$51),a
+        move    a,x:(r5+1)
+        move    r7,r4
+        move    #>$50,n4
+        move    (r4)+n4
+        move    x:(r7+$22),y1
+        move    x:(r4),x0
+        mpy     x0,y1,a
+        asl     #$4,a,a
+        move    a,x:(r4)+
+        move    x:(r4),x0
+        mpy     x0,y1,a
+        asl     #$4,a,a
+        move    a,x:(r4)+
+        move    x:(r4),x0
+        mpy     x0,y1,a
+        asl     #$4,a,a
+        move    a,x:(r4)+
+        move    x:(r4),x0
+        mpy     x0,y1,a
+        asl     #$4,a,a
+        move    a,x:(r4)+
+
+        move    x:(r7+$21),r3
+@NETWORK@
+; Network delta/2 -> delta * (96000/88200) / 4; accumulate M/4.
+        move    a,x0
+        move    #>$45a8ed,y1
+        mpy     x0,y1,a
+        move    x:(r5+2),x0
+        add     x0,a
+        move    a,x:(r5+2)
+        rts
+
+ct_tanh:
+; a = z/64. Odd tanh lookup, range +-8, 1/128 steps, linear interpolation.
+        move    a1,y0
+        abs     a
+        move    #>$0ffc00,x0
+        cmp     x0,a
+        tge     x0,a
+        move    a0,x1
+        move    a1,x0
+        move    x1,a
+        lsr     #$b,a
+        move    a1,x1
+        move    x0,a
+        asr     #$a,a,a
+        move    a1,n4
+        move    x:(r7+$20),a
+        add     #>1225,a
+        move    a1,r4
+        move    p:(r4+n4),b
+        move    x0,a
+        and     #>$0003ff,a
+        asl     #$d,a,a
+        add     x1,a
+        move    a1,y1
+        move    n4,a
+        add     #>1,a
+        move    a1,n4
+        move    p:(r4+n4),a
+        sub     b,a
+        move    a,x0
+        mac     x0,y1,b
+        move    b,x0
+        neg     b
+        move    y0,a
+        tst     a
+        tge     x0,b
+        move    b,a
+        rts

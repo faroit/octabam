@@ -1813,3 +1813,17 @@ the maximum, silently omitting the gain pass. Mark such modules with
 The original limiter also used the previous block's level, allowing the
 first transient through. The shared render gates now inject signed impulses
 at and around block boundaries and check the actual first-block peak.
+
+<a name="trap-meter-argument"></a>
+
+### A bare `dsp_host -meter` crashes before it measures anything
+
+**`-meter` takes a filename.** The CHOW TAPE standalone probe (16 Oct 2026)
+initially appended `-meter` without its operand. The host dereferenced the
+missing argument and exited with a signal before buffered output appeared;
+the nearby shared-memory warning led to an incorrect sandbox diagnosis.
+Running outside the sandbox did not fix it. The correct invocation is
+`-meter out/meter.txt`; the host already prints a per-core summary without
+that option. The CHOW verifier parses that summary and requires the meter
+value to be present, so a silent run cannot become a performance result.
+This is an invocation trap; the host CLI still needs an argument-bounds check.

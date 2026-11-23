@@ -5,6 +5,19 @@ What this repository carries from elsewhere, under which licence, and where.
 below is an Elektron byte: the firmware is the user's own copy, read at build
 time (`.incbin`, `make os`).
 
+## CHOW Tape adaptation
+
+`modules/chowtape` and `tools/verify/verify_chowtape.py` are GPL-3.0-only.
+They adapt Jatin Chowdhury's CHOW Tape state-transition model from
+[AnalogTapeModel](https://github.com/jatinchowdhury18/AnalogTapeModel), pinned
+as `modules/chowtape/upstream` at `604372e4ffd9690c3e283362e4598cb43edbb475`.
+The upstream files and trained weights remain in that submodule; generated
+DSP tables are read from it at build time. The original STN evaluator and
+its pinned RTNeural dependency are compiled only for reference tests.
+See [the module's licence](modules/chowtape/LICENSE) and
+[scope and proof status](modules/chowtape/README.md). The MIT licence on
+other octabam sources does not relicense this adaptation or its upstream.
+
 ## Transcribed into DSP modules
 
 | source | licence | copyright | used in |
